@@ -10,7 +10,7 @@ per-upstream request counter.
 
 ## Requirements
 
-- Caddy v2.10 or newer (see `go.mod`; this is the version it is built against)
+- Tested with Caddy v2.11 (see `go.mod`; this is the version it is built against)
 - Go 1.24+ to build
 
 ## Build
