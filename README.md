@@ -8,6 +8,11 @@ Least-time load balancing policy for Caddy's `reverse_proxy`.
 with the lowest score gets the request. In-flight comes from Caddy's own
 per-upstream request counter.
 
+## Requirements
+
+- Caddy v2.10 or newer (see `go.mod`; this is the version it is built against)
+- Go 1.24+ to build
+
 ## Build
 
     xcaddy build --with github.com/fadedreams/caddy-leasttime
@@ -35,6 +40,16 @@ JSON: selection policy `"policy": "least_time"` under
 `http.reverse_proxy.selection_policies`, handler `"handler": "least_time"`
 (`http.handlers.least_time`) before `reverse_proxy`.
 
+## Options
+
+| Option         | Default  | Description                                                    |
+|----------------|----------|----------------------------------------------------------------|
+| `alpha`        | `0.3`    | EWMA smoothing factor, `0 < alpha <= 1`                        |
+| `mode`         | `header` | `header`: time to first response header; `last_byte`: full response |
+| `half_life`    | `10s`    | Time for an old latency sample to lose half its weight         |
+| `fail_penalty` | `5s`     | Latency recorded for a failed attempt                          |
+| `weight`       | `1`      | Per-upstream weight, `weight <dial address> <n>`, repeatable   |
+
 ## Behavior
 
 - **Cold start:** a peer with no samples scores 0, so every peer is probed
@@ -43,20 +58,27 @@ JSON: selection policy `"policy": "least_time"` under
   and a fresh measurement again.
 - **Failures:** connect errors, timeouts and 5xx record `fail_penalty` as the
   latency. A retry within the same request goes to a peer not yet tried.
+  Note that a 5xx the application returns on purpose counts as a failure too.
 - **Client aborts** (499 or cancelled request) are ignored.
-- State is global per dial address and survives config reloads.
+- State is global per dial address and survives config reloads. It is kept
+  in memory for the life of the process, so with dynamic upstreams
+  (SRV/A lookups) it grows slowly as new addresses appear.
 
 ## Stats
 
     curl localhost:2019/least_time/stats
 
-## Notes / differences from the Lua version
+Returns a JSON array with, per upstream: `address`, `latency_seconds`,
+`samples`, `failures` and `updated`.
 
-- `tries` is not an option here: use `lb_try_duration` / `lb_retries`.
+## Notes
+
+- Retries are controlled by Caddy's `lb_try_duration` / `lb_retries`.
 - Only the final attempt of a request contributes a latency sample (via
   `{http.reverse_proxy.upstream.latency}` / `.duration`); earlier failed
   attempts contribute `fail_penalty`.
-- The `least_time` handler is required; without it only retry failures are recorded.
+- The `least_time` handler is required; without it only retry failures are
+  recorded.
 
 ## Tests
 
@@ -65,4 +87,4 @@ JSON: selection policy `"policy": "least_time"` under
 
 ## License
 
-BSD 2-Clause (add a LICENSE file before publishing).
+BSD 2-Clause. See [LICENSE](LICENSE).
