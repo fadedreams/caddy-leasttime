@@ -1,0 +1,23 @@
+
+{
+	admin 127.0.0.1:19999
+	auto_https off
+}
+
+# a (fast) + b (slow)
+http://:19000 {
+	least_time
+	reverse_proxy 127.0.0.1:19001 127.0.0.1:19002 {
+		lb_policy least_time
+	}
+}
+
+# a (fast) + a dead peer
+http://:19010 {
+	least_time
+	reverse_proxy 127.0.0.1:19001 127.0.0.1:19099 {
+		lb_policy least_time
+		lb_try_duration 2s
+		lb_try_interval 10ms
+	}
+}
